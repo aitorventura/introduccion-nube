@@ -24,11 +24,15 @@ IAM (*Identity and Access Management*) tiene varias piezas que conviene distingu
 | Política | Un documento que dice qué acciones están permitidas o denegadas | Puedes leerlas, analizarlas y corregirlas — no crear roles nuevos para adjuntarlas |
 | Credenciales temporales | Claves de acceso con caducidad, generadas al asumir un rol | Es lo que usa tu sesión del Learner Lab ahora mismo |
 
+![Las cuatro piezas de IAM y su papel en el Learner Lab](img/tema5_iam_cuatro_piezas.png)
+
 Toda llamada a la API de AWS —tu código pidiendo a S3 que guarde una foto, por ejemplo— tiene que ir firmada con una credencial: un par de claves, una pública y una secreta, que le dicen a AWS *quién* está llamando antes de comprobar si tiene permiso. La pregunta es de dónde sale esa credencial, y ahí es donde un rol resuelve algo que un usuario no puede.
 
 Si una instancia necesitara las claves fijas de un usuario para acceder a S3, esas claves tendrían que vivir guardadas en algún sitio dentro de la instancia (una variable de entorno, un fichero de configuración) — exactamente el problema de "credenciales en el código" que ya evitaste en el Tema 3 con Secrets Manager: no caducan solas, y si alguien las consigue, tiene acceso indefinido hasta que tú te des cuenta y las revoques a mano.
 
 Un rol asignado a la instancia evita ese problema de raíz, sin que tú guardes ni rotes nada: AWS publica unas credenciales temporales —caducan solas al cabo de unas horas y se renuevan solas— en una dirección de red interna especial, `169.254.169.254` (el **servicio de metadatos de la instancia**, la misma dirección que ya usas en tus scripts para leer el `instance-id`). El SDK de AWS que usa tu aplicación ya sabe mirar ahí por defecto, así que tu código nunca necesita saber dónde están esas claves ni pedirlas explícitamente.
+
+![Claves fijas de un usuario frente a un rol asignado a la instancia](img/tema5_iam_rol_credenciales_temporales.png)
 
 !!! example "Por qué S3Storage no tiene ninguna clave de acceso"
     En la Actividad 5.2, la clase que guarda las fotos de Escaparate en S3 crea su cliente así: `S3Client.builder().build()`, sin pasarle ninguna credencial. Eso funciona porque el SDK, al no recibir ninguna clave explícita, pregunta solo al servicio de metadatos qué credenciales temporales tiene la instancia ahora mismo, y las usa. Si mañana esa instancia se termina y otra la sustituye, la nueva pregunta lo mismo y recibe sus propias credenciales — nadie ha tenido que copiar ni rotar ninguna clave a mano.
@@ -57,10 +61,14 @@ Una política IAM es un documento en el mismo formato JSON que ya viste en la se
 | `Resource` | ¿Sobre qué recurso concreto? | Los objetos dentro del bucket `escaparate-imagenes-<tu-identificador>` |
 | `Condition` | ¿Bajo qué circunstancia adicional? | Solo si la petición viaja cifrada (HTTPS) |
 
+![Los cuatro campos de una política IAM](img/tema5_iam_anatomia_politica.png)
+
 !!! example "Leer una política, frase por frase"
     Este ejemplo completo se lee así: "Permite leer y escribir objetos dentro del bucket de imágenes de Escaparate, pero solo si la conexión va cifrada." Cuatro campos, una frase — cuando te enfrentes a la política real de tu rol en la Actividad 5.2 (moviendo las imágenes de Escaparate a S3), sigue leyéndola exactamente así, campo a campo.
 
 Leer una política te dice qué *debería* permitir sobre el papel, pero con varias líneas y comodines de por medio es fácil equivocarse. El **simulador de políticas de IAM** te deja elegir una política, una acción y un recurso concretos, y te responde directamente "permitido" o "denegado" — sin ejecutar nada de verdad contra tu cuenta. Es la forma de comprobar si tu lectura de una política era correcta antes de fiarte de ella.
+
+![El simulador de políticas de IAM: permitido y denegado](img/tema5_iam_simulador_politicas.png)
 
 !!! example "Probar el simulador con la política de arriba"
     Si eligieras esta política, la acción `s3:GetObject` y como recurso un objeto dentro de `escaparate-imagenes-<tu-identificador>`, el simulador respondería **Permitido**. Si en cambio probaras `s3:DeleteObject` sobre ese mismo recurso, respondería **Denegado** — esta política nunca menciona esa acción, así que no la concede. Vas a hacer exactamente esta comprobación, con la política real de tu rol, en la Actividad 5.2.
@@ -81,6 +89,8 @@ flowchart TD
 
 Un *Deny* explícito en cualquiera de las políticas implicadas gana siempre, aunque otra política diga *Allow* — y si ninguna política menciona una acción, esa acción queda denegada por defecto, nunca permitida "por si acaso".
 
+![Tres casos de evaluación de políticas: Deny, Allow y denegado por defecto](img/tema5_iam_evaluacion_tres_casos.png)
+
 ---
 
 ## 🔧 Principio de mínimo privilegio y MFA
@@ -98,6 +108,8 @@ flowchart LR
 
 El **MFA** (*Multi-Factor Authentication*) añade una segunda prueba de identidad —un código temporal, además de la contraseña— para las operaciones más sensibles. En el Learner Lab no lo vas a configurar tú (la identidad ya viene resuelta por el rol asumido), pero es la pieza que, en una cuenta real, protege contra que una contraseña filtrada sea suficiente para entrar.
 
+![Comodín frente a mínimo privilegio, y MFA](img/tema5_iam_minimo_privilegio_mfa.png)
+
 ---
 
 ## ⚙️ Gestión de secretos: nunca en el código ni en el repositorio
@@ -110,6 +122,8 @@ flowchart LR
     Secreto --> Bueno["✅ Secrets Manager / variable de entorno<br/>resuelto en tiempo de ejecución"]
 ```
 
+![Un secreto borrado sigue en el historial de Git](img/tema5_iam_secreto_filtrado_git.png)
+
 !!! danger "Un secreto que ha llegado a un repositorio, aunque lo borres después, sigue expuesto"
     El historial de Git conserva versiones anteriores de cualquier fichero — borrar un secreto en el commit siguiente no lo elimina del historial. La única solución correcta ante un secreto filtrado es rotarlo (generar uno nuevo e invalidar el antiguo), nunca solo "quitarlo" del código.
 
@@ -118,6 +132,8 @@ flowchart LR
 ## 📊 Registro de auditoría
 
 El **registro de auditoría** (en AWS, CloudTrail) guarda un histórico de quién ha hecho qué, cuándo y desde dónde — cada llamada a la API queda registrada, tanto si la has hecho tú por consola como por CLI. Ya lo mencionaste como una de las cinco señales de la sesión pasada; hoy lo usas para responder a una pregunta muy concreta: "¿quién ha tocado esto, y cuándo?"
+
+![Qué te dicen las métricas y qué te dice el registro de auditoría](img/tema5_iam_auditoria_cloudtrail.png)
 
 !!! example "Auditoría aplicada a un caso real"
     Imagina que en la incidencia que diagnosticaste la sesión pasada, un grupo de seguridad tenía una regla que no debería estar ahí. Las métricas y los registros te dijeron *qué* estaba fallando; el registro de auditoría te dice *quién* cambió esa regla y *cuándo* — la pieza que faltaba para entender no solo el síntoma, sino el origen del problema.
