@@ -27,6 +27,8 @@ Cada servicio de AWS se factura con su propia unidad, y confundirlas lleva a est
 !!! warning "La transferencia de salida es la que más sorprende"
     La transferencia de **entrada** (subir datos a AWS) normalmente no cuesta nada; la de **salida** (que un dato salga de AWS hacia internet) sí, y es una de las líneas que más crece sin que te des cuenta, sobre todo si sirves imágenes pesadas sin optimizar. La CDN del Tema 4 no solo acerca contenido al usuario — también reduce esta partida, porque buena parte del tráfico se sirve desde el borde sin volver a salir del origen.
 
+![La entrada de datos a AWS es gratuita, la salida se cobra por GB y una CDN reduce la salida desde el origen](img/tema5_eco_entrada_gratis_salida_no.png)
+
 Con esas cuatro unidades ya puedes poner un número a una arquitectura antes de construirla, sumando cada pieza por separado. Una instancia pequeña encendida todo el mes, una base de datos gestionada del mismo tamaño, unos pocos GB de imágenes y un poco de tráfico de salida da, de forma orientativa, algo así:
 
 | Partida | Estimación mensual orientativa |
@@ -36,6 +38,8 @@ Con esas cuatro unidades ya puedes poner un número a una arquitectura antes de 
 | 10 GB de imágenes en S3 | menos de 1 € |
 | 5 GB de transferencia de salida al mes | ~0,5 € |
 | **Total orientativo** | **~21 €/mes** |
+
+![Las cuatro unidades de facturación de AWS y cómo se suman en una estimación de unos 21 euros al mes](img/tema5_eco_factura_cuatro_unidades.png)
 
 No memorices estas cifras — cambian con la región, el tamaño exacto y el tipo de instancia, y **la calculadora que vas a usar en la Actividad 5.3 te da el número real para tu caso concreto**, no uno aproximado como este. Lo que sí conviene retener es la idea: cada fila de esta tabla sale de una unidad de facturación distinta de la tabla de arriba, y sumarlas por separado —en vez de intentar adivinar "cuánto cuesta la aplicación" de un plumazo— es exactamente el método que vas a aplicar hoy sobre tu propia arquitectura.
 
@@ -70,13 +74,7 @@ Estos tres se comparan bien entre sí porque los tres cobran **el mismo tipo de 
 
 A más tiempo y más detalle te comprometes por adelantado, menor es el precio por hora — un único espectro, de menos a más compromiso.
 
-```mermaid
-flowchart LR
-    A["🔓 Bajo demanda<br/>0% de descuento<br/>ningún compromiso"]
-    B["📅 Planes de ahorro<br/>hasta ~65% de descuento<br/>compromiso de gasto"]
-    C["🔒 Reservas<br/>hasta ~75% de descuento<br/>compromiso de instancia concreta"]
-    A ~~~ B ~~~ C
-```
+![Bajo demanda, planes de ahorro y reservas como un espectro de compromiso y descuento, con Spot en un eje aparte](img/tema5_eco_espectro_compromiso.png)
 
 Hay un cuarto modelo que no aparece en esa tabla: las **instancias interrumpibles**, o *Spot* — el descuento más alto de los cuatro modelos, a cambio de que AWS pueda quitártela con muy poco margen de aviso en cuanto le haga falta esa misma capacidad.
 
@@ -123,6 +121,8 @@ Cuando una aplicación que ya existe (no una nueva, construida ya pensando en la
 
 El esfuerzo de Repurchasing aparece como "Variable" y no en un punto fijo de la escala a propósito: depende por completo de lo distinto que sea el producto SaaS al que te cambias, no hay una regla general como con las otras tres.
 
+![Las seis R de la migración: dos que no mueven la aplicación y cuatro que migran con esfuerzo creciente](img/tema5_eco_seis_r.png)
+
 !!! tip "No hay una estrategia "correcta" en abstracto"
     Una aplicación heredada crítica pero estable puede beneficiarse más de un *rehosting* rápido y barato que de un *refactoring* completo que tarde meses — el criterio no es cuál demuestra más dominio técnico, es cuál resuelve el problema de negocio con el esfuerzo justificado. Vas a aplicar este criterio a un caso concreto en la Actividad 5.3.
 
@@ -141,6 +141,8 @@ Cambiar de modelo de compra (la sección de arriba) no es la primera palanca que
 
 Fíjate en el orden: las tres primeras filas se pueden aplicar en cualquier momento sin comprometerte a nada; la cuarta es la única que implica un compromiso de facturación, así que conviene dejarla para el final, cuando ya conoces bien el patrón de uso real.
 
+![El orden de las cuatro palancas de optimización: tres sin compromiso y, la última, el modelo de compra](img/tema5_eco_orden_palancas.png)
+
 El **etiquetado** (*tagging*) no es una palanca de ahorro más — es lo que hace posible aplicar las cuatro de arriba con criterio en vez de a ciegas. Consiste en poner etiquetas como `proyecto: escaparate` o `entorno: pruebas` a cada recurso al crearlo, y su efecto se nota en cómo se puede leer la misma factura:
 
 | Vista de la factura | Qué se ve |
@@ -149,6 +151,8 @@ El **etiquetado** (*tagging*) no es una palanca de ahorro más — es lo que hac
 | Con etiquetas, desglosado por `entorno` | producción: 90 € · pruebas: 250 € |
 
 Sin etiquetas no hay forma de saber si esos 340 € son normales o si escondían un entorno de pruebas que alguien olvidó apagar. Con etiquetas, Cost Explorer puede desglosar la factura por `proyecto` o por `entorno`, y ahí es donde aparecen los candidatos reales a las tres primeras palancas.
+
+![La misma factura de EC2 sin etiquetas (340 euros) y desglosada por entorno con etiquetas (producción 90 euros, pruebas 250 euros)](img/tema5_eco_etiquetas_antes_despues.png)
 
 ---
 
